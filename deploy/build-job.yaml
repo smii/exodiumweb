@@ -24,7 +24,7 @@ spec:
         kubernetes.io/hostname: rtm
       containers:
         - name: kaniko
-          image: gcr.io/kaniko-project/executor:latest
+          image: martizih/kaniko:v1.29.3@sha256:8270cd5da1d57d522285d3761bbd3d8dbfea6d9cbf90e8105cc2f5251015827e
           args:
             - --dockerfile=Dockerfile
             - --context=dir:///workspace
