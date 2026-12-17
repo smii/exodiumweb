@@ -8,7 +8,7 @@
 # The login proxy in front must set Remote-User (USER_HEADER to change it).
 
 # ── UI: Exodium's SolidJS frontend with the web shims ─────────────────────
-FROM node:22.20.0-bookworm-slim AS ui
+FROM node:22.24.0-bookworm-slim AS ui
 WORKDIR /src/ui
 COPY ui/package.json ui/pnpm-lock.yaml ./
 RUN npx --yes pnpm@9 install --frozen-lockfile
@@ -16,7 +16,7 @@ COPY ui/ ./
 RUN npx --yes pnpm@9 build
 
 # ── Upstream data (Exodium catalogue + thumbnails) and js-dos ─────────────
-FROM node:22.20.0-bookworm-slim AS data
+FROM node:22.24.0-bookworm-slim AS data
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src/server
@@ -25,10 +25,15 @@ COPY server/scripts/ scripts/
 RUN bash scripts/fetch-upstream-data.sh v0.15.2 && npm run fetch-jsdos
 
 # ── Runtime ───────────────────────────────────────────────────────────────
-FROM node:22.20.0-bookworm-slim
-# vipsthumbnail scales box art into library covers (posters.mjs).
-RUN apt-get update && apt-get install -y --no-install-recommends libvips-tools \
- && rm -rf /var/lib/apt/lists/*
+# Alpine, not Debian: Debian's libvips-tools drags in ImageMagick, OpenEXR,
+# Python and more, with hundreds of CVEs that bookworm never fixes.
+# vipsthumbnail scales box art into library covers (posters.mjs). The server
+# has no npm dependencies, so npm/corepack/yarn (and their CVEs) are removed.
+FROM node:22.24.0-alpine3.25
+RUN apk upgrade --no-cache && apk add --no-cache vips-tools \
+ && rm -rf /usr/local/lib/node_modules /opt/yarn-* \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg
 ENV NODE_ENV=production \
     PORT=8080 \
     COLLECTION_ROOT=/collection \
